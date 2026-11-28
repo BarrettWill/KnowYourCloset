@@ -110,7 +110,7 @@ export function RackScreen() {
           </View>
         ))}
         <Text style={styles.hint}>
-          tap a piece to tag it (season, color, favorite){'\n'}
+          tap a piece to tag it (season, color, favorite, size){'\n'}
           {isWeb ? 'press and hold' : 'hold'} a piece to remove it
         </Text>
       </ScrollView>

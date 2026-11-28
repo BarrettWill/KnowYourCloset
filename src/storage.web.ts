@@ -2,7 +2,7 @@
 // Images live in IndexedDB as Blobs; the piece list lives in localStorage.
 import type { Category, Look, OutfitLog, Piece, Settings } from './storage';
 
-export type { Category, Look, Outfit, OutfitLog, Piece, PieceTags, Season, Settings } from './storage';
+export type { Category, Look, Measurement, Outfit, OutfitLog, Piece, PieceTags, Season, Settings } from './storage';
 
 const INDEX_KEY = 'know-your-closet:pieces';
 const LOG_KEY = 'know-your-closet:outfits';

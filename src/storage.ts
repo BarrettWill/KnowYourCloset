@@ -13,7 +13,11 @@ export type PieceTags = {
   /** True when `color` was detected from the photo rather than picked by hand. */
   colorAuto?: boolean;
   favorite?: boolean;
+  /** Size guide measurements in inches (see src/sizes.ts for which apply to each category). */
+  measurements?: Partial<Record<Measurement, number>>;
 };
+
+export type Measurement = 'length' | 'pitToPit' | 'sleeve' | 'outseam' | 'inseam' | 'waist' | 'legOpening';
 
 export type Piece = {
   id: string;

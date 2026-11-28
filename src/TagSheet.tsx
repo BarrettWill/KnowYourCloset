@@ -1,5 +1,16 @@
 import { useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { Image } from 'expo-image';
 
 import { measureColor } from './bgremove/removeBackground';
@@ -7,6 +18,7 @@ import { categoryInfo } from './categories';
 import { colorNameFor } from './colorDetect';
 import { Orb } from './Orb';
 import { colors, fonts, hardShadow } from './retro';
+import { SIZE_GUIDE, SizeField, parseMeasurement } from './sizes';
 import { Piece, PieceTags, uriFor } from './storage';
 import { PIECE_COLORS, SEASONS } from './tags';
 
@@ -16,10 +28,11 @@ type Props = {
   onClose: () => void;
 };
 
-/** Pop-up for tagging a piece: seasons, main color and favorite. Changes save as you tap. */
+/** Pop-up for tagging a piece: seasons, main color, favorite and size guide. Changes save as you tap or type. */
 export function TagSheet({ piece, onChange, onClose }: Props) {
   const tags = piece?.tags ?? {};
   const info = piece ? categoryInfo(piece.category) : null;
+  const sizeFields = piece ? SIZE_GUIDE[piece.category] : undefined;
 
   const set = (patch: PieceTags) => piece && onChange(piece, { ...tags, ...patch });
   // "detect from photo": measure the saved image's main color (for pieces added before auto-detect existed)
@@ -37,11 +50,17 @@ export function TagSheet({ piece, onChange, onClose }: Props) {
 
   return (
     <Modal visible={!!piece} transparent animationType="fade" onRequestClose={onClose}>
+      {/* lifts the card above the keyboard while typing a measurement */}
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close">
         {/* inner Pressable swallows taps so they don't close the sheet */}
         <Pressable style={styles.card} onPress={() => {}}>
           {piece && info && (
-            <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+            <ScrollView
+              contentContainerStyle={styles.content}
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+            >
               <View style={styles.top}>
                 <View style={[styles.disc, { borderColor: info.ringColor }]}>
                   <Image source={{ uri: uriFor(piece) }} style={styles.img} contentFit="contain" />
@@ -108,12 +127,64 @@ export function TagSheet({ piece, onChange, onClose }: Props) {
                 )}
               </View>
 
+              {sizeFields && (
+                <>
+                  <Heading title="size guide" hint="inches, laid flat" />
+                  {sizeFields.map((field) => (
+                    <SizeRow
+                      key={`${piece.id}-${field.key}`}
+                      field={field}
+                      value={tags.measurements?.[field.key]}
+                      onChange={(value) => set({ measurements: { ...tags.measurements, [field.key]: value } })}
+                    />
+                  ))}
+                </>
+              )}
+
               <Orb size={52} label="done" onPress={onClose} accessibilityLabel="Done tagging" style={styles.done} />
             </ScrollView>
           )}
         </Pressable>
       </Pressable>
+      </KeyboardAvoidingView>
     </Modal>
+  );
+}
+
+/** One measurement: label and how to measure on the left, a number box in inches on the right. */
+function SizeRow({
+  field,
+  value,
+  onChange,
+}: {
+  field: SizeField;
+  value: number | undefined;
+  onChange: (value: number | undefined) => void;
+}) {
+  // Keep the raw text so half-typed values like "21." stay in the box; save the parsed number.
+  const [text, setText] = useState(value != null ? String(value) : '');
+  return (
+    <View style={styles.sizeRow}>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.sizeLabel}>{field.label}</Text>
+        <Text style={styles.sizeHint}>{field.hint}</Text>
+      </View>
+      <TextInput
+        value={text}
+        onChangeText={(t) => {
+          setText(t);
+          onChange(parseMeasurement(t));
+        }}
+        keyboardType="decimal-pad"
+        placeholder="—"
+        placeholderTextColor="rgba(255,255,255,0.4)"
+        maxLength={6}
+        selectTextOnFocus
+        style={styles.sizeInput}
+        accessibilityLabel={`${field.label} in inches`}
+      />
+      <Text style={styles.sizeUnit}>in</Text>
+    </View>
   );
 }
 
@@ -197,5 +268,22 @@ const styles = StyleSheet.create({
   colorRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 6 },
   colorName: { flex: 1, fontFamily: fonts.thin, fontSize: 13, color: colors.gold },
   detect: { fontFamily: fonts.thin, fontSize: 13, color: colors.yellow, textDecorationLine: 'underline' },
+  sizeRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
+  sizeLabel: { fontFamily: fonts.regular, fontSize: 14, color: colors.white },
+  sizeHint: { fontFamily: fonts.thin, fontSize: 11, color: colors.gold },
+  sizeInput: {
+    width: 64,
+    paddingVertical: 5,
+    paddingHorizontal: 8,
+    borderRadius: 10,
+    borderWidth: 1.5,
+    borderColor: 'rgba(255,255,255,0.55)',
+    backgroundColor: colors.navy,
+    fontFamily: fonts.regular,
+    fontSize: 15,
+    color: colors.white,
+    textAlign: 'center',
+  },
+  sizeUnit: { fontFamily: fonts.thin, fontSize: 13, color: colors.white, width: 16 },
   done: { alignSelf: 'center', marginTop: 18 },
 });

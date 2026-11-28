@@ -1,0 +1,33 @@
+{
+  "expo": {
+    "name": "Know Your Closet",
+    "slug": "know-your-closet",
+    "version": "1.0.0",
+    "platforms": [
+      "ios",
+      "web"
+    ],
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "ios": {
+      "bundleIdentifier": "com.barrettwill.knowyourcloset",
+      "supportsTablet": false
+    },
+    "plugins": [
+      "expo-image",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Know Your Closet uses your photos so you can add clothing to your closet.",
+          "cameraPermission": "Know Your Closet uses the camera so you can photograph clothing for your closet.",
+          "microphonePermission": false
+        }
+      ],
+      "expo-font",
+      "expo-router",
+      "expo-asset"
+    ],
+    "scheme": "knowyourcloset"
+  }
+}

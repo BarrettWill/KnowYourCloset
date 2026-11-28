@@ -3,12 +3,15 @@ import { useFocusEffect } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 
+import { inCloset } from './categories';
+import { ChoiceSheet } from './ChoiceSheet';
 import { addMonths, dateKey, longDate, shortDate } from './dates';
-import { confirmRemove } from './dialogs';
+import { confirmRemove, notify } from './dialogs';
+import { costPerWearText } from './money';
 import { wearStats } from './outfits';
 import { colors, fonts, hardShadow } from './retro';
 import { Shell } from './Shell';
-import { OutfitLog, Piece, deleteImage, loadOutfitLog, loadPieces, savePieces, uriFor } from './storage';
+import { Archived, OutfitLog, Piece, deleteImage, loadOutfitLog, loadPieces, savePieces, uriFor } from './storage';
 import { WelcomeBox } from './WelcomeBox';
 
 /** How long a piece can go unworn before it's suggested for a cleanout. */
@@ -16,7 +19,13 @@ const CLEANOUT_MONTHS = 6;
 /** How many pieces the "least.worn" ranking shows. */
 const LEAST_WORN_COUNT = 5;
 
-type Row = { piece: Piece; lastWorn: string | null; added: string };
+type Row = { piece: Piece; lastWorn: string | null; added: string; worn: number };
+
+/** "\n$2.50/wear" when the piece has a price and has been worn, else "". */
+const cpwLine = (row: Row) => {
+  const text = costPerWearText(row.piece.tags?.price, row.worn);
+  return text ? `\n${text}` : '';
+};
 
 /** Pieces you haven't worn in 6 months (by wear.it), ready to donate or sell. */
 export function CleanoutScreen() {
@@ -36,15 +45,21 @@ export function CleanoutScreen() {
 
   const cutoff = dateKey(addMonths(new Date(), -CLEANOUT_MONTHS));
 
-  const { stale, unwornYet, wornRecently, leastWorn } = useMemo(() => {
+  const { stale, unwornYet, wornRecently, leastWorn, passedOn } = useMemo(() => {
     // Most recent day each piece was logged, and how many times it's been logged.
     const { last, count } = wearStats(log);
+    const toRow = (piece: Piece): Row => ({
+      piece,
+      lastWorn: last.get(piece.id) ?? null,
+      added: dateKey(new Date(piece.addedAt)),
+      worn: count.get(piece.id) ?? 0,
+    });
     const stale: Row[] = [];
     const unwornYet: Row[] = [];
     let wornRecently = 0;
-    for (const piece of allPieces) {
-      if (piece.id.startsWith('example-')) continue; // dev demo outfit, not part of the closet
-      const row: Row = { piece, lastWorn: last.get(piece.id) ?? null, added: dateKey(new Date(piece.addedAt)) };
+    const closet = allPieces.filter(inCloset); // skips donated/sold pieces and the dev demo outfit
+    for (const piece of closet) {
+      const row = toRow(piece);
       if (row.lastWorn) {
         if (row.lastWorn < cutoff) stale.push(row);
         else wornRecently++;
@@ -59,14 +74,8 @@ export function CleanoutScreen() {
     unwornYet.sort((a, b) => a.added.localeCompare(b.added));
 
     // Fewest wears first; ties go to whichever has gone longest without being worn (never worn = oldest).
-    const leastWorn = allPieces
-      .filter((piece) => !piece.id.startsWith('example-'))
-      .map((piece) => ({
-        piece,
-        lastWorn: last.get(piece.id) ?? null,
-        added: dateKey(new Date(piece.addedAt)),
-        worn: count.get(piece.id) ?? 0,
-      }))
+    const leastWorn = closet
+      .map(toRow)
       .sort(
         (a, b) =>
           a.worn - b.worn ||
@@ -75,19 +84,45 @@ export function CleanoutScreen() {
       )
       .slice(0, LEAST_WORN_COUNT);
 
-    return { stale, unwornYet, wornRecently, leastWorn };
+    // Donated and sold pieces, most recent first.
+    const passedOn = allPieces
+      .filter((p) => p.archived)
+      .sort((a, b) => b.archived!.at - a.archived!.at)
+      .map(toRow);
+
+    return { stale, unwornYet, wornRecently, leastWorn, passedOn };
   }, [allPieces, log, cutoff]);
 
+  // The piece whose "what happened to it?" pop-up is open.
+  const [choosing, setChoosing] = useState<Piece | null>(null);
+
+  const update = (next: Piece[]) => {
+    setAllPieces(next);
+    savePieces(next).catch(() => notify('Could not save your closet'));
+  };
+
+  /** Donated / sold: out of the closet, but kept for the calendar and stats. `undefined` restores it. */
+  function setArchived(piece: Piece, archived: Archived | undefined) {
+    setChoosing(null);
+    update(allPieces.map((p) => (p.id === piece.id ? { ...p, archived } : p)));
+  }
+
   function remove(piece: Piece) {
-    confirmRemove(() => {
-      deleteImage(piece);
-      const next = allPieces.filter((p) => p.id !== piece.id);
-      setAllPieces(next);
-      savePieces(next);
-    });
+    setChoosing(null);
+    // Let the pop-up finish closing first: iOS won't show the confirm sheet over a closing modal.
+    setTimeout(
+      () =>
+        confirmRemove(() => {
+          deleteImage(piece);
+          update(allPieces.filter((p) => p.id !== piece.id));
+        }),
+      350,
+    );
   }
 
   const realCount = stale.length + unwornYet.length + wornRecently;
+  const donated = passedOn.filter((r) => r.piece.archived?.as === 'donated').length;
+  const sold = passedOn.length - donated;
 
   return (
     <Shell>
@@ -125,7 +160,8 @@ export function CleanoutScreen() {
                   rank={i + 1}
                   ringColor={colors.fiOrange}
                   caption={`worn: ${row.worn}
-${row.lastWorn ? `last ${shortDate(row.lastWorn)}` : 'never worn'}`}
+${row.lastWorn ? `last ${shortDate(row.lastWorn)}` : 'never worn'}${cpwLine(row)}`}
+                  onPress={() => setChoosing(row.piece)}
                 />
               ))}
             </View>
@@ -134,7 +170,7 @@ ${row.lastWorn ? `last ${shortDate(row.lastWorn)}` : 'never worn'}`}
 
         {stale.length > 0 ? (
           <>
-            <SectionHeading title="time.to.go" hint="tap a piece to remove it" />
+            <SectionHeading title="time.to.go" hint="tap a piece once it’s donated or sold" />
             <View style={styles.grid}>
               {stale.map((row) => (
                 <PieceDisc
@@ -142,9 +178,11 @@ ${row.lastWorn ? `last ${shortDate(row.lastWorn)}` : 'never worn'}`}
                   row={row}
                   ringColor={colors.fiPink}
                   caption={
-                    row.lastWorn ? `last worn\n${longDate(row.lastWorn)}` : `never worn\nadded ${longDate(row.added)}`
+                    (row.lastWorn
+                      ? `last worn\n${longDate(row.lastWorn)}`
+                      : `never worn\nadded ${longDate(row.added)}`) + cpwLine(row)
                   }
-                  onPress={() => remove(row.piece)}
+                  onPress={() => setChoosing(row.piece)}
                 />
               ))}
             </View>
@@ -177,7 +215,61 @@ ${row.lastWorn ? `last ${shortDate(row.lastWorn)}` : 'never worn'}`}
             </View>
           </>
         )}
+
+        {passedOn.length > 0 && (
+          <>
+            <SectionHeading
+              title="passed.on"
+              hint={`${[donated && `${donated} donated`, sold && `${sold} sold`].filter(Boolean).join(' · ')} · tap to restore`}
+            />
+            <View style={styles.grid}>
+              {passedOn.map((row) => (
+                <PieceDisc
+                  key={row.piece.id}
+                  row={row}
+                  size={84}
+                  ringColor={colors.fiPurple}
+                  caption={`${row.piece.archived!.as} ${shortDate(dateKey(new Date(row.piece.archived!.at)))}\nworn ${row.worn}×${cpwLine(row)}`}
+                  onPress={() => setChoosing(row.piece)}
+                />
+              ))}
+            </View>
+          </>
+        )}
       </ScrollView>
+
+      {/* "what happened to it?" for closet pieces; "restore / delete" for ones already passed on */}
+      <ChoiceSheet
+        visible={!!choosing}
+        title={choosing?.archived ? `${choosing.archived.as} piece` : 'what happened to it?'}
+        choices={
+          !choosing
+            ? []
+            : choosing.archived
+              ? [
+                  {
+                    label: 'restore',
+                    accessibilityLabel: 'Put it back in the closet',
+                    onPress: () => setArchived(choosing, undefined),
+                  },
+                  { label: 'delete', accessibilityLabel: 'Delete it for good', onPress: () => remove(choosing) },
+                ]
+              : [
+                  {
+                    label: 'donated',
+                    accessibilityLabel: 'Mark as donated',
+                    onPress: () => setArchived(choosing, { as: 'donated', at: Date.now() }),
+                  },
+                  {
+                    label: 'sold',
+                    accessibilityLabel: 'Mark as sold',
+                    onPress: () => setArchived(choosing, { as: 'sold', at: Date.now() }),
+                  },
+                  { label: 'remove', accessibilityLabel: 'Remove from closet', onPress: () => remove(choosing) },
+                ]
+        }
+        onCancel={() => setChoosing(null)}
+      />
     </Shell>
   );
 }

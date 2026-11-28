@@ -68,13 +68,18 @@ export function sameOutfit(a: Outfit, b: Outfit): boolean {
   return CATEGORIES.every((c) => (a[c.field] ?? '') === (b[c.field] ?? ''));
 }
 
-/** Pieces grouped by category, oldest first, without the dev-only example outfit. */
+/** True for pieces you still own (not donated/sold) that aren't the dev-only example outfit. */
+export function inCloset(p: Piece): boolean {
+  // The dev example outfit (src/example.ts) only exists to demo the calendar, so keep it out of
+  // the closet. It stays in storage so November 20 still shows it.
+  return !p.archived && !p.id.startsWith('example-');
+}
+
+/** Pieces still in the closet, grouped by category, oldest first. */
 export function groupByCategory(pieces: Piece[]): Record<Category, Piece[]> {
   const groups = Object.fromEntries(CATEGORIES.map((c) => [c.key, [] as Piece[]])) as Record<Category, Piece[]>;
   for (const p of [...pieces].sort((a, b) => a.addedAt - b.addedAt)) {
-    // The dev example outfit (src/example.ts) only exists to demo the calendar, so keep it out of
-    // the closet. It stays in storage so November 20 still shows it.
-    if (p.id.startsWith('example-')) continue;
+    if (!inCloset(p)) continue;
     groups[p.category]?.push(p);
   }
   return groups;

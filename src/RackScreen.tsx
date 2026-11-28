@@ -5,14 +5,38 @@ import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
 import Svg, { Circle, Defs, Line, Path, RadialGradient, Stop } from 'react-native-svg';
 
-import { CATEGORIES, groupByCategory } from './categories';
+import { CATEGORIES, groupByCategory, inCloset } from './categories';
 import { confirmRemove, notify } from './dialogs';
+import { FitCheckSheet } from './FitCheckSheet';
+import { Orb } from './Orb';
 import { wearStats } from './outfits';
 import { colors, fonts } from './retro';
 import { Shell } from './Shell';
-import { OutfitLog, Piece, PieceTags, deleteImage, loadOutfitLog, loadPieces, savePieces, uriFor } from './storage';
+import { sizeSummary } from './sizes';
+import {
+  OutfitLog,
+  Piece,
+  PieceTags,
+  Season,
+  deleteImage,
+  loadOutfitLog,
+  loadPieces,
+  savePieces,
+  uriFor,
+} from './storage';
 import { TagSheet } from './TagSheet';
-import { swatchFor } from './tags';
+import { PIECE_COLORS, SEASONS, seasonFits, swatchFor } from './tags';
+
+/** What the closet is narrowed down to. Filters combine: a favorite AND fall AND navy. */
+type Filters = { favorite: boolean; season: Season | null; color: string | null };
+const NO_FILTERS: Filters = { favorite: false, season: null, color: null };
+
+function matches(p: Piece, f: Filters): boolean {
+  if (f.favorite && !p.tags?.favorite) return false;
+  if (f.season && !seasonFits(p, f.season)) return false; // untagged pieces count as all year
+  if (f.color && p.tags?.color !== f.color) return false;
+  return true;
+}
 
 const isWeb = Platform.OS === 'web';
 
@@ -64,12 +88,25 @@ export function RackScreen() {
     }, []),
   );
 
-  const byCategory = useMemo(() => groupByCategory(allPieces), [allPieces]);
+  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
+  const filtering = filters.favorite || !!filters.season || !!filters.color;
+  const closetPieces = useMemo(() => allPieces.filter(inCloset), [allPieces]);
+  const byCategory = useMemo(
+    () => groupByCategory(allPieces.filter((p) => matches(p, filters))),
+    [allPieces, filters],
+  );
+  const shownCount = Object.values(byCategory).reduce((n, list) => n + list.length, 0);
   const wornCounts = useMemo(() => wearStats(log).count, [log]);
+  // Only offer colors that something in the closet is actually tagged with.
+  const closetColors = useMemo(
+    () => PIECE_COLORS.filter((c) => closetPieces.some((p) => p.tags?.color === c.name)),
+    [closetPieces],
+  );
 
   // The piece whose tags are being edited (tap a hanger to open).
   const [tagging, setTagging] = useState<string | null>(null);
   const taggingPiece = allPieces.find((p) => p.id === tagging) ?? null;
+  const [fitCheck, setFitCheck] = useState(false);
 
   function setTags(piece: Piece, tags: PieceTags) {
     update(allPieces.map((p) => (p.id === piece.id ? { ...p, tags } : p)));
@@ -91,6 +128,61 @@ export function RackScreen() {
   return (
     <Shell>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        {/* filter chips (favorites, seasons, the colors in your closet) + fit check */}
+        <View style={styles.topBar}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={{ flex: 1 }}
+            contentContainerStyle={styles.filters}
+          >
+            <FilterChip
+              label="♥ favorites"
+              on={filters.favorite}
+              onPress={() => setFilters((f) => ({ ...f, favorite: !f.favorite }))}
+            />
+            {SEASONS.map((s) => (
+              <FilterChip
+                key={s}
+                label={s}
+                on={filters.season === s}
+                onPress={() => setFilters((f) => ({ ...f, season: f.season === s ? null : s }))}
+              />
+            ))}
+            {closetColors.map((c) => {
+              const on = filters.color === c.name;
+              return (
+                <Pressable
+                  key={c.name}
+                  onPress={() => setFilters((f) => ({ ...f, color: on ? null : c.name }))}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: on }}
+                  accessibilityLabel={`Only ${c.name}`}
+                  style={[styles.swatchRing, on && styles.swatchRingOn]}
+                >
+                  <View style={[styles.swatch, { backgroundColor: c.swatch }]} />
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+          <Orb
+            size={46}
+            variant="thin"
+            label="fit.check"
+            onPress={() => setFitCheck(true)}
+            accessibilityLabel="Fit check: compare a listing's measurements to your fit"
+            style={styles.fitOrb}
+          />
+        </View>
+        {filtering && (
+          <Text style={styles.filterNote}>
+            showing {shownCount} of {closetPieces.length} ·{' '}
+            <Text style={styles.link} onPress={() => setFilters(NO_FILTERS)} accessibilityRole="button">
+              clear filters
+            </Text>
+          </Text>
+        )}
+
         {CATEGORIES.map(({ key: category, title, singular, ringColor: tagColor }) => (
           <View key={category} style={styles.section}>
             {/* "your.tops ———— 3" heading */}
@@ -101,6 +193,8 @@ export function RackScreen() {
             </View>
             <Rack
               items={byCategory[category]}
+              title={title}
+              filtered={filtering}
               singular={singular}
               tagColor={tagColor}
               wornCounts={wornCounts}
@@ -110,12 +204,32 @@ export function RackScreen() {
           </View>
         ))}
         <Text style={styles.hint}>
-          tap a piece to tag it (season, color, favorite, size){'\n'}
+          tap a piece to tag it (season, color, price, size){'\n'}
           {isWeb ? 'press and hold' : 'hold'} a piece to remove it
         </Text>
       </ScrollView>
-      <TagSheet piece={taggingPiece} onChange={setTags} onClose={() => setTagging(null)} />
+      <TagSheet
+        piece={taggingPiece}
+        worn={taggingPiece ? (wornCounts.get(taggingPiece.id) ?? 0) : 0}
+        onChange={setTags}
+        onClose={() => setTagging(null)}
+      />
+      {/* mounted only while open, so every fit check starts with empty boxes */}
+      {fitCheck && <FitCheckSheet visible pieces={closetPieces} onClose={() => setFitCheck(false)} />}
     </Shell>
+  );
+}
+
+function FilterChip({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked: on }}
+      style={[styles.chip, on && styles.chipOn]}
+    >
+      <Text style={[styles.chipText, on && styles.chipTextOn]}>{label}</Text>
+    </Pressable>
   );
 }
 
@@ -125,6 +239,8 @@ export function RackScreen() {
  */
 function Rack({
   items,
+  title,
+  filtered,
   singular,
   tagColor,
   wornCounts,
@@ -132,6 +248,9 @@ function Rack({
   onTag,
 }: {
   items: Piece[];
+  title: string;
+  /** Filters are on, so an empty rack means "nothing matches" rather than "nothing added". */
+  filtered: boolean;
   singular: string;
   tagColor: string;
   wornCounts: Map<string, number>;
@@ -254,13 +373,14 @@ function Rack({
               <View key={p} style={[styles.page, { width: railW }]}>
                 {pagePieces.map((piece, j) => {
                   const worn = wornCounts.get(piece.id) ?? 0;
+                  const size = sizeSummary(piece);
                   return (
                     <Pressable
                       key={piece.id}
                       onPress={() => onTag(piece)}
                       onLongPress={() => onRemove(piece)}
                       delayLongPress={350}
-                      accessibilityLabel={`${singular}, worn ${worn} ${worn === 1 ? 'time' : 'times'}`}
+                      accessibilityLabel={`${singular}, worn ${worn} ${worn === 1 ? 'time' : 'times'}${size ? `, ${size}` : ''}`}
                       accessibilityHint="Tap to tag. Hold to remove."
                       style={({ pressed }) => [
                         styles.item,
@@ -282,6 +402,11 @@ function Rack({
                         <Text style={styles.tagText}>worn: {worn}</Text>
                         {piece.tags?.favorite && <Text style={styles.tagHeart}>♥</Text>}
                       </View>
+                      {size && (
+                        <Text style={styles.size} numberOfLines={1}>
+                          {size}
+                        </Text>
+                      )}
                     </Pressable>
                   );
                 })}
@@ -292,8 +417,14 @@ function Rack({
           {items.length === 0 && (
             <View style={styles.emptyNote}>
               <Text style={styles.emptyText}>
-                nothing on this rack yet.{'\n'}add {/^[aeiou]/.test(singular) ? 'an' : 'a'} {singular} in the outfit
-                builder and it will hang here.
+                {filtered ? (
+                  `no ${title} match these filters.`
+                ) : (
+                  <>
+                    nothing on this rack yet.{'\n'}add {/^[aeiou]/.test(singular) ? 'an' : 'a'} {singular} in the
+                    outfit builder and it will hang here.
+                  </>
+                )}
               </Text>
             </View>
           )}
@@ -354,6 +485,32 @@ function Hanger({ width, color }: { width: number; color: string }) {
 
 const styles = StyleSheet.create({
   scroll: { paddingBottom: 16 },
+  topBar: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 },
+  filters: { alignItems: 'center', gap: 6, paddingHorizontal: 6 },
+  chip: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 13,
+    borderWidth: 1.5,
+    borderColor: 'rgba(255,255,255,0.55)',
+  },
+  chipOn: { backgroundColor: colors.yellow, borderColor: colors.black },
+  chipText: { fontFamily: fonts.regular, fontSize: 12, color: colors.white },
+  chipTextOn: { color: colors.black },
+  swatchRing: { padding: 2, borderRadius: 14, borderWidth: 2, borderColor: 'transparent' },
+  swatchRingOn: { borderColor: colors.yellow },
+  swatch: { width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, borderColor: colors.black },
+  fitOrb: { marginHorizontal: 14 },
+  filterNote: {
+    fontFamily: fonts.thin,
+    fontSize: 13,
+    color: colors.gold,
+    paddingHorizontal: 6,
+    marginTop: -2,
+    marginBottom: 8,
+  },
+  link: { color: colors.yellow, textDecorationLine: 'underline' },
+  size: { fontFamily: fonts.regular, fontSize: 11, color: colors.white, marginTop: 4, letterSpacing: 0.3 },
   section: { marginBottom: 14 },
   head: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6, marginTop: 4, marginBottom: 8 },
   headTitle: { fontFamily: fonts.thin, fontSize: 20, letterSpacing: 3, color: colors.white },

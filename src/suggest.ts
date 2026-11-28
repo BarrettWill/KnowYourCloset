@@ -8,7 +8,7 @@
 import { dateKey, keyToDate } from './dates';
 import { wearStats } from './outfits';
 import type { Category, OutfitLog, Piece, Season } from './storage';
-import { colorSuits, seasonFits } from './tags';
+import { NEUTRALS, colorSuits, seasonFits } from './tags';
 
 /** Never-worn pieces count as this many days unworn: high priority, without drowning everything else. */
 const NEVER_WORN_DAYS = 120;
@@ -104,6 +104,32 @@ export function suggestOutfit(
   if (cold) best.outerwear = pick(byCategory.outerwear);
   if (Math.random() < 0.5) best.accessory = pick(byCategory.accessory);
   return best;
+}
+
+/**
+ * Plain-language reasons a piece came up, strongest first: "not worn in 34 days", "made for fall",
+ * "olive suits fall", "a favorite". Mirrors what suggestOutfit weighs.
+ */
+export function whyPicked(piece: Piece, log: OutfitLog, ctx: SuggestContext): string[] {
+  const reasons: string[] = [];
+  const day = wearStats(log).last.get(piece.id);
+  if (!day) reasons.push('never worn yet');
+  else {
+    const days = daysSince(day, new Date());
+    if (days >= REST_DAYS) reasons.push(`not worn in ${days} days`);
+  }
+  if (piece.tags?.seasons?.includes(ctx.season)) reasons.push(`made for ${ctx.season}`);
+  const color = piece.tags?.color;
+  if (color && colorSuits(piece, ctx.season)) {
+    reasons.push(NEUTRALS.includes(color) ? `${color} goes with anything` : `${color} suits ${ctx.season}`);
+  }
+  if (piece.tags?.favorite) reasons.push('a favorite');
+  return reasons;
+}
+
+/** Why a coat or jacket was added: "a layer for a 52° high", or the season when there's no forecast. */
+export function layerReason(ctx: SuggestContext, toF: (c: number) => number): string {
+  return ctx.highC != null ? `a layer for a ${toF(ctx.highC)}° high` : `a layer for ${ctx.season}`;
 }
 
 /** "last worn nov 3" / "never worn yet" */

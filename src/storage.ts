@@ -15,9 +15,16 @@ export type PieceTags = {
   favorite?: boolean;
   /** Size guide measurements in inches (see src/sizes.ts for which apply to each category). */
   measurements?: Partial<Record<Measurement, number>>;
+  /** This piece fits you well, so its measurements count toward your fit in fit check. */
+  fitsWell?: boolean;
+  /** What you paid, in dollars, for cost per wear. */
+  price?: number;
 };
 
 export type Measurement = 'length' | 'pitToPit' | 'sleeve' | 'outseam' | 'inseam' | 'waist' | 'legOpening';
+
+/** A piece that's left the closet. It's kept so the calendar and saved looks still show it. */
+export type Archived = { as: 'donated' | 'sold'; at: number };
 
 export type Piece = {
   id: string;
@@ -26,6 +33,8 @@ export type Piece = {
   filename: string;
   addedAt: number;
   tags?: PieceTags;
+  /** Set once the piece has been donated or sold; it then stays out of the closet, builder and suggestions. */
+  archived?: Archived;
 };
 
 /** One outfit: always a top and a bottom, plus any of the optional extras. */

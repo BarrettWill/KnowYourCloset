@@ -24,7 +24,7 @@ export const PIECE_COLORS: { name: string; swatch: string }[] = [
 ];
 
 /** Neutrals go with every season. */
-const NEUTRALS = ['black', 'white', 'grey', 'beige', 'denim', 'navy'];
+export const NEUTRALS = ['black', 'white', 'grey', 'beige', 'denim', 'navy'];
 
 /** Colors that feel right in each season (on top of the neutrals). */
 const SEASON_COLORS: Record<Season, string[]> = {

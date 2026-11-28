@@ -22,7 +22,7 @@ import {
   saveSettings,
   uriFor,
 } from './storage';
-import { lastWornText, SuggestContext, Suggestion, suggestOutfit } from './suggest';
+import { lastWornText, layerReason, SuggestContext, Suggestion, suggestOutfit, whyPicked } from './suggest';
 import { seasonFor } from './tags';
 import { findCity, todaysWeather, toF, Weather } from './weather';
 import { WelcomeBox } from './WelcomeBox';
@@ -159,6 +159,23 @@ export function SuggestScreen() {
         .filter((x): x is { c: (typeof CATEGORIES)[number]; piece: Piece } => !!x.piece)
     : [];
 
+  // "why.this": one line per piece, e.g. "top · not worn in 34 days · made for fall"
+  const why = suggestion
+    ? [
+        { label: 'top', color: colors.fiPink, piece: suggestion.top, extra: [] as string[] },
+        { label: 'bottom', color: colors.fiOrange, piece: suggestion.bottom, extra: [] as string[] },
+        ...extras.map(({ c, piece }) => ({
+          label: c.key === 'accessory' ? 'accessory' : c.title,
+          color: c.ringColor,
+          piece,
+          extra: c.key === 'outerwear' ? [layerReason(ctx, toF)] : [],
+        })),
+      ].map((row) => {
+        const reasons = [...row.extra, ...whyPicked(row.piece, log, ctx)];
+        return { ...row, text: reasons.length ? reasons.join(' · ') : 'a fresh pick' };
+      })
+    : [];
+
   return (
     <Shell>
       <ScrollView
@@ -263,6 +280,18 @@ export function SuggestScreen() {
                 ))}
               </View>
             )}
+
+            <View style={styles.why}>
+              <View style={styles.whyHead}>
+                <Text style={styles.whyTitle}>why.this</Text>
+                <View style={styles.rule} />
+              </View>
+              {why.map((row) => (
+                <Text key={row.label} style={styles.whyLine}>
+                  <Text style={[styles.whyLabel, { color: row.color }]}>{row.label}</Text> · {row.text}
+                </Text>
+              ))}
+            </View>
 
             <View style={styles.actions}>
               <Orb
@@ -386,5 +415,10 @@ const styles = StyleSheet.create({
   extraInner: { borderRadius: 33, borderWidth: 3 },
   extraLabel: { fontFamily: fonts.caption, fontSize: 12, marginTop: 2 },
   extraNote: { fontFamily: fonts.thin, fontSize: 11, color: colors.white, textAlign: 'center' },
+  why: { marginTop: 16, paddingHorizontal: 6 },
+  whyHead: { flexDirection: 'row', alignItems: 'center', marginBottom: 6 },
+  whyTitle: { fontFamily: fonts.thin, fontSize: 15, letterSpacing: 3, color: colors.white },
+  whyLine: { fontFamily: fonts.thin, fontSize: 13, lineHeight: 19, color: colors.white },
+  whyLabel: { fontFamily: fonts.caption, fontSize: 13 },
   actions: { flexDirection: 'row', justifyContent: 'space-evenly', marginTop: 18 },
 });

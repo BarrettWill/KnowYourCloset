@@ -14,8 +14,8 @@ export type SizeField = {
 
 export const SIZE_GUIDE: Partial<Record<Category, SizeField[]>> = {
   top: [
-    { key: 'length', label: 'length', short: 'len', hint: 'top of the shoulder to the hem', kind: 'length' },
-    { key: 'pitToPit', label: 'pit to pit', short: 'p2p', hint: 'straight across, armpit to armpit', kind: 'width' },
+    { key: 'length', label: 'length', short: 'len', hint: 'top of the shoulder, by the collar, to the hem', kind: 'length' },
+    { key: 'pitToPit', label: 'pit to pit', short: 'p2p', hint: 'laid flat, armpit to armpit', kind: 'width' },
     { key: 'sleeve', label: 'sleeve', short: 'slv', hint: 'shoulder seam to the cuff', kind: 'length' },
   ],
   bottom: [
@@ -27,8 +27,8 @@ export const SIZE_GUIDE: Partial<Record<Category, SizeField[]>> = {
       kind: 'length',
     },
     { key: 'inseam', label: 'inseam', short: 'ins', hint: 'crotch seam to the hem', kind: 'length' },
-    { key: 'waist', label: 'waist', short: 'w', hint: 'straight across the waistband, laid flat', kind: 'width' },
-    { key: 'legOpening', label: 'leg opening', short: 'leg', hint: 'straight across the hem, laid flat', kind: 'width' },
+    { key: 'waist', label: 'waist', short: 'w', hint: 'laid flat, straight across the waistband', kind: 'width' },
+    { key: 'legOpening', label: 'leg opening', short: 'leg', hint: 'laid flat, straight across the hem', kind: 'width' },
   ],
 };
 
@@ -76,8 +76,18 @@ export type FitVerdict = { text: string; tone: 'match' | 'close' | 'off' };
 const MATCH_IN = 0.5;
 const CLOSE_IN = 1.5;
 
-/** "1 in wider than your fit (21″)", "about the same as your fit (32″)". */
+/**
+ * "1 in wider than your fit (21″)", "about the same as your fit (16″)".
+ * Widths here are laid flat (half the way around). Listings often give the full measurement instead
+ * ("32 waist", "42 chest"), so a width about double yours is halved before comparing, and the text says so.
+ */
 export function compareToFit(field: SizeField, listing: number, mine: number): FitVerdict {
+  const ratio = listing / mine;
+  if (field.kind === 'width' && ratio > 1.7 && ratio < 2.3) {
+    const flat = Math.round((listing / 2) * 4) / 4;
+    const v = compareToFit(field, flat, mine);
+    return { ...v, text: `looks like a full measurement, so halved to ${flat}″: ${v.text}` };
+  }
   const diff = Math.round((listing - mine) * 4) / 4;
   const abs = Math.abs(diff);
   if (abs < MATCH_IN) return { text: `about the same as your fit (${mine}″)`, tone: 'match' };

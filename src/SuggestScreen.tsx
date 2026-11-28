@@ -409,8 +409,9 @@ const styles = StyleSheet.create({
     textShadowRadius: 0,
   },
   sideNote: { fontFamily: fonts.thin, fontSize: 13, lineHeight: 17, color: colors.white, marginTop: 4 },
-  extras: { flexDirection: 'row', justifyContent: 'space-evenly', marginTop: 14 },
-  extra: { alignItems: 'center', width: 96 },
+  // up to 3 extras; 84px each fits a phone's content column (~270px) without spilling
+  extras: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-evenly', rowGap: 10, marginTop: 14 },
+  extra: { alignItems: 'center', width: 84 },
   extraOuter: { width: 66, height: 66, borderRadius: 33, padding: 4 },
   extraInner: { borderRadius: 33, borderWidth: 3 },
   extraLabel: { fontFamily: fonts.caption, fontSize: 12, marginTop: 2 },

@@ -192,6 +192,8 @@ export function RackScreen() {
               <Text style={styles.count}>{byCategory[category].length}</Text>
             </View>
             <Rack
+              // a new filter starts each rack back on its first page
+              key={`${filters.favorite}-${filters.season}-${filters.color}`}
               items={byCategory[category]}
               title={title}
               filtered={filtering}

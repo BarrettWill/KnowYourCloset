@@ -39,8 +39,12 @@ export function LookbookScreen() {
   }, [looks]);
 
   function open(look: Look) {
-    if (!outfitIds(look).every((id) => pieces.has(id))) {
+    const ids = outfitIds(look);
+    if (!ids.every((id) => pieces.has(id))) {
       return notify('Piece missing', 'Part of this look was removed from your closet.');
+    }
+    if (ids.some((id) => pieces.get(id)?.archived)) {
+      return notify('Piece passed on', 'Part of this look was donated or sold. Restore it on the cleanout page to wear this look again.');
     }
     router.replace({ pathname: '/', params: outfitToParams(look) });
   }
@@ -96,7 +100,7 @@ export function LookbookScreen() {
                     {EXTRA_CATEGORIES.some((c) => look[c.field]) && (
                       <View style={styles.extras}>
                         {EXTRA_CATEGORIES.filter((c) => look[c.field]).map((c) => (
-                          <MiniDisc key={c.key} piece={pieces.get(look[c.field]!)} ringColor={c.ringColor} size={44} />
+                          <MiniDisc key={c.key} piece={pieces.get(look[c.field]!)} ringColor={c.ringColor} size={40} />
                         ))}
                       </View>
                     )}
@@ -169,6 +173,7 @@ const styles = StyleSheet.create({
   card: { width: 130, alignItems: 'center' },
   // the bottom tucks up under the top a little, like an outfit laid out flat
   lower: { marginTop: -10 },
+  // up to 3 × 40px discs, which fits inside the 130px card
   extras: { flexDirection: 'row', gap: 2, marginTop: -6 },
   discOuter: { backgroundColor: colors.black, padding: 4 },
   discInner: {

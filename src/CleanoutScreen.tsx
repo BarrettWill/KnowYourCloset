@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { ReactNode, useCallback, useMemo, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
@@ -171,8 +171,8 @@ ${row.lastWorn ? `last ${shortDate(row.lastWorn)}` : 'never worn'}${cpwLine(row)
         {stale.length > 0 ? (
           <>
             <SectionHeading title="time.to.go" hint="tap a piece once it’s donated or sold" />
-            <View style={styles.grid}>
-              {stale.map((row) => (
+            <Grid rows={stale} limit={8}>
+              {(row) => (
                 <PieceDisc
                   key={row.piece.id}
                   row={row}
@@ -184,8 +184,8 @@ ${row.lastWorn ? `last ${shortDate(row.lastWorn)}` : 'never worn'}${cpwLine(row)
                   }
                   onPress={() => setChoosing(row.piece)}
                 />
-              ))}
-            </View>
+              )}
+            </Grid>
           </>
         ) : (
           <WelcomeBox
@@ -203,16 +203,16 @@ ${row.lastWorn ? `last ${shortDate(row.lastWorn)}` : 'never worn'}${cpwLine(row)
         {unwornYet.length > 0 && (
           <>
             <SectionHeading title="not.worn.yet" hint={`flagged after ${CLEANOUT_MONTHS} months unworn`} />
-            <View style={styles.grid}>
-              {unwornYet.map((row) => (
+            <Grid rows={unwornYet} limit={6}>
+              {(row) => (
                 <PieceDisc
                   key={row.piece.id}
                   row={row}
                   ringColor={colors.fiTeal}
                   caption={`added ${shortDate(row.added)}\nflags ${shortDate(dateKey(addMonths(new Date(row.piece.addedAt), CLEANOUT_MONTHS)))}`}
                 />
-              ))}
-            </View>
+              )}
+            </Grid>
           </>
         )}
 
@@ -222,8 +222,8 @@ ${row.lastWorn ? `last ${shortDate(row.lastWorn)}` : 'never worn'}${cpwLine(row)
               title="passed.on"
               hint={`${[donated && `${donated} donated`, sold && `${sold} sold`].filter(Boolean).join(' · ')} · tap to restore`}
             />
-            <View style={styles.grid}>
-              {passedOn.map((row) => (
+            <Grid rows={passedOn} limit={6}>
+              {(row) => (
                 <PieceDisc
                   key={row.piece.id}
                   row={row}
@@ -232,8 +232,8 @@ ${row.lastWorn ? `last ${shortDate(row.lastWorn)}` : 'never worn'}${cpwLine(row)
                   caption={`${row.piece.archived!.as} ${shortDate(dateKey(new Date(row.piece.archived!.at)))}\nworn ${row.worn}×${cpwLine(row)}`}
                   onPress={() => setChoosing(row.piece)}
                 />
-              ))}
-            </View>
+              )}
+            </Grid>
           </>
         )}
       </ScrollView>
@@ -271,6 +271,22 @@ ${row.lastWorn ? `last ${shortDate(row.lastWorn)}` : 'never worn'}${cpwLine(row)
         onCancel={() => setChoosing(null)}
       />
     </Shell>
+  );
+}
+
+/** Wrapping grid of discs that shows the first `limit` and a "show all" link, so a big closet stays tidy. */
+function Grid({ rows, limit, children }: { rows: Row[]; limit: number; children: (row: Row) => ReactNode }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? rows : rows.slice(0, limit);
+  return (
+    <>
+      <View style={styles.grid}>{shown.map(children)}</View>
+      {rows.length > limit && (
+        <Text style={styles.more} onPress={() => setAll(!all)} accessibilityRole="button">
+          {all ? 'show less' : `show all ${rows.length}`}
+        </Text>
+      )}
+    </>
   );
 }
 
@@ -359,6 +375,14 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-evenly', rowGap: 16 },
+  more: {
+    fontFamily: fonts.thin,
+    fontSize: 14,
+    color: colors.yellow,
+    textDecorationLine: 'underline',
+    textAlign: 'center',
+    marginTop: 12,
+  },
   item: { alignItems: 'center', width: 128 },
   discOuter: { backgroundColor: colors.black, padding: 5 },
   discInner: {

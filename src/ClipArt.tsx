@@ -4,7 +4,7 @@ import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
 
 import { colors } from './retro';
 
-export type ArtName = 'hanger' | 'dressForm' | 'broom' | 'calendar' | 'globe' | 'garmentBag' | 'crystalBall';
+export type ArtName = 'hanger' | 'dressForm' | 'broom' | 'calendar' | 'garmentBag' | 'crystalBall';
 
 export function ClipArt({ name, size }: { name: ArtName; size: number }) {
   return (
@@ -95,13 +95,6 @@ const ART: Record<ArtName, React.ReactNode> = {
       />
       <OutlinedLine d="M21 7 V15 M43 7 V15" color="#FFFFFF" width={2.5} />
       <Rect x={26} y={34} width={12} height={12} rx={2} fill={fill.orange} stroke={ink} strokeWidth={1.8} />
-    </G>
-  ),
-  // (unused since trends was replaced; kept so old links still render) ringed globe
-  globe: (
-    <G>
-      <Circle cx={32} cy={32} r={20} fill={fill.purple} stroke={ink} strokeWidth={W} />
-      <Glint x={25} y={24} />
     </G>
   ),
   // saved looks: garment bag with a heart on it

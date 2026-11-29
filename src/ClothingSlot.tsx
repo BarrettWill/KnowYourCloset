@@ -133,7 +133,6 @@ export function ClothingSlot({
                   // a small circle (short window) only has room for the one line; the heading above names it
                   highlight={disc >= 200 ? title : ''}
                   centerTitle
-                  solid
                   compact
                   body={disc >= 200 ? `tap the circle to add your first ${singular}.` : `tap to add a ${singular}`}
                   // sized from the circle, not the row, so it sits inside the ring instead of covering it

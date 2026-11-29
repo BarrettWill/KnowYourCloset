@@ -50,6 +50,9 @@ const MAX_PER_RACK = 10; // only reached on a wide desktop window
 const HANGER_H = 54;
 const IMG_H = 118;
 const RACK_H = 230;
+const GRID_CELL = 84; // narrowest a "show all" grid cell gets (same as a rack slot)
+const GRID_BORDER = 2;
+const GRID_IMG_H = 72; // picture height in the "show all" grid, smaller than on the rack so more fit
 
 /** Bright hanger colours, from the Fashion Internet / Kasander palette. */
 const HANGER_COLORS = ['#FF3FA4', '#FF9A1F', '#FFD500', '#9BE22D', '#2AD1A3', '#3FC6E8', '#B66BFF'];
@@ -236,8 +239,9 @@ function FilterChip({ label, on, onPress }: { label: string; on: boolean; onPres
 }
 
 /**
- * A chrome-gold clothes rail on two posts. It shows one rack-full of hangers at a time (3–5, depending on
- * width); any extra pieces go on further pages you swipe to or step through with the arrows underneath.
+ * A chrome-gold clothes rail on two posts. It shows one rack-full of hangers at a time (3–10, depending on
+ * width); any extra pieces go on further pages you swipe to or step through with the arrows underneath,
+ * or "show all" lays every piece out in a grid.
  */
 function Rack({
   items,
@@ -261,6 +265,8 @@ function Rack({
 }) {
   const [w, setW] = useState(0);
   const [page, setPage] = useState(0);
+  // "show all": swap the one-rack-at-a-time view for a grid of every piece, so a big closet isn't 20 racks of tapping
+  const [all, setAll] = useState(false);
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const capId = 'cap' + useId().replace(/[^a-zA-Z0-9]/g, '');
 
@@ -278,6 +284,27 @@ function Rack({
     setPage(next);
     scrollRef.current?.scrollTo({ x: next * railW, animated: true });
   };
+
+  const tagProps = { tagColor, wornCounts, singular, onTag, onRemove };
+
+  if (all && pageCount > 1) {
+    const inner = w - GRID_BORDER * 2; // the panel border eats into the row
+    const cols = Math.max(3, Math.floor(inner / GRID_CELL));
+    return (
+      <>
+        <View style={styles.grid} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
+          {items.map((piece) => (
+            <ClosetPiece key={piece.id} piece={piece} width={Math.floor(inner / cols)} {...tagProps} />
+          ))}
+        </View>
+        <View style={styles.pager}>
+          <Text style={styles.toggle} onPress={() => setAll(false)} accessibilityRole="button">
+            back to rack
+          </Text>
+        </View>
+      </>
+    );
+  }
 
   return (
     <>
@@ -373,45 +400,15 @@ function Rack({
           {railW > 0 &&
             pages.map((pagePieces, p) => (
               <View key={p} style={[styles.page, { width: railW }]}>
-                {pagePieces.map((piece, j) => {
-                  const worn = wornCounts.get(piece.id) ?? 0;
-                  const size = sizeSummary(piece);
-                  return (
-                    <Pressable
-                      key={piece.id}
-                      onPress={() => onTag(piece)}
-                      onLongPress={() => onRemove(piece)}
-                      delayLongPress={350}
-                      accessibilityLabel={`${singular}, worn ${worn} ${worn === 1 ? 'time' : 'times'}${size ? `, ${size}` : ''}`}
-                      accessibilityHint="Tap to tag. Hold to remove."
-                      style={({ pressed }) => [
-                        styles.item,
-                        { width: itemW, transform: [{ rotate: pressed ? '-3deg' : '0deg' }] },
-                      ]}
-                    >
-                      <Hanger width={itemW} color={hangerColor[p * n + j]} />
-                      <Image
-                        source={{ uri: uriFor(piece) }}
-                        style={[styles.garment, { width: itemW - 4 }]}
-                        contentFit="contain"
-                        contentPosition="top"
-                      />
-                      <View style={[styles.tag, { backgroundColor: tagColor }]}>
-                        {/* little color dot / heart when the piece is tagged */}
-                        {piece.tags?.color && (
-                          <View style={[styles.dot, { backgroundColor: swatchFor(piece.tags.color) }]} />
-                        )}
-                        <Text style={styles.tagText}>worn: {worn}</Text>
-                        {piece.tags?.favorite && <Text style={styles.tagHeart}>♥</Text>}
-                      </View>
-                      {size && (
-                        <Text style={styles.size} numberOfLines={1}>
-                          {size}
-                        </Text>
-                      )}
-                    </Pressable>
-                  );
-                })}
+                {pagePieces.map((piece, j) => (
+                  <ClosetPiece
+                    key={piece.id}
+                    piece={piece}
+                    width={itemW}
+                    hangerColor={hangerColor[p * n + j]}
+                    {...tagProps}
+                  />
+                ))}
               </View>
             ))}
 
@@ -455,9 +452,73 @@ function Rack({
           >
             <Text style={[styles.pagerArrow, shownPage === pageCount - 1 && styles.pagerOff]}>›</Text>
           </Pressable>
+          <Text style={styles.toggle} onPress={() => setAll(true)} accessibilityRole="button">
+            show all {items.length}
+          </Text>
         </View>
       )}
     </>
+  );
+}
+
+/**
+ * One piece of clothing with its "worn" tag and size line. On the rack it hangs from a hanger; in the
+ * "show all" grid it's a smaller picture with no hanger, so more fit on screen.
+ */
+function ClosetPiece({
+  piece,
+  width,
+  hangerColor,
+  tagColor,
+  wornCounts,
+  singular,
+  onTag,
+  onRemove,
+}: {
+  piece: Piece;
+  width: number;
+  /** Set on the rack; left out in the grid. */
+  hangerColor?: string;
+  tagColor: string;
+  wornCounts: Map<string, number>;
+  singular: string;
+  onTag: (p: Piece) => void;
+  onRemove: (p: Piece) => void;
+}) {
+  const worn = wornCounts.get(piece.id) ?? 0;
+  const size = sizeSummary(piece);
+  return (
+    <Pressable
+      onPress={() => onTag(piece)}
+      onLongPress={() => onRemove(piece)}
+      delayLongPress={350}
+      accessibilityLabel={`${singular}, worn ${worn} ${worn === 1 ? 'time' : 'times'}${size ? `, ${size}` : ''}`}
+      accessibilityHint="Tap to tag. Hold to remove."
+      style={({ pressed }) => [
+        styles.item,
+        !hangerColor && styles.gridItem,
+        { width, transform: [{ rotate: pressed ? '-3deg' : '0deg' }] },
+      ]}
+    >
+      {hangerColor && <Hanger width={width} color={hangerColor} />}
+      <Image
+        source={{ uri: uriFor(piece) }}
+        style={hangerColor ? [styles.garment, { width: width - 4 }] : { width: width - 12, height: GRID_IMG_H }}
+        contentFit="contain"
+        contentPosition={hangerColor ? 'top' : 'center'}
+      />
+      <View style={[styles.tag, { backgroundColor: tagColor }]}>
+        {/* little color dot / heart when the piece is tagged */}
+        {piece.tags?.color && <View style={[styles.dot, { backgroundColor: swatchFor(piece.tags.color) }]} />}
+        <Text style={styles.tagText}>worn: {worn}</Text>
+        {piece.tags?.favorite && <Text style={styles.tagHeart}>♥</Text>}
+      </View>
+      {size && (
+        <Text style={styles.size} numberOfLines={1}>
+          {size}
+        </Text>
+      )}
+    </Pressable>
   );
 }
 
@@ -551,6 +612,26 @@ const styles = StyleSheet.create({
   pagerArrow: { fontFamily: fonts.regular, fontSize: 26, lineHeight: 30, color: colors.yellow },
   pagerOff: { opacity: 0.25 },
   pagerText: { fontFamily: fonts.regular, fontSize: 13, letterSpacing: 2, color: colors.gold },
+  toggle: {
+    fontFamily: fonts.thin,
+    fontSize: 13,
+    color: colors.yellow,
+    textDecorationLine: 'underline',
+    marginLeft: 4,
+    paddingVertical: 4,
+  },
+  // "show all" grid: a soft panel instead of the rail, so it still reads as one category
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    rowGap: 14,
+    paddingVertical: 12,
+    borderRadius: 14,
+    borderWidth: GRID_BORDER,
+    borderColor: colors.black,
+    backgroundColor: 'rgba(42,36,120,0.55)',
+  },
+  gridItem: { transformOrigin: 'center' },
   hint: {
     fontFamily: fonts.thin,
     fontSize: 13,

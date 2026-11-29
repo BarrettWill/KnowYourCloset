@@ -130,11 +130,14 @@ export function ClothingSlot({
               <Pressable {...discPress}>
                 <WelcomeBox
                   lead=""
-                  highlight={title}
+                  // a small circle (short window) only has room for the one line; the heading above names it
+                  highlight={disc >= 200 ? title : ''}
                   centerTitle
                   solid
-                  body={`tap the circle to hang your first ${singular} in the closet.`}
-                  style={{ width: Math.min(stage.w * 0.8, 320) }}
+                  compact
+                  body={disc >= 200 ? `tap the circle to add your first ${singular}.` : `tap to add a ${singular}`}
+                  // sized from the circle, not the row, so it sits inside the ring instead of covering it
+                  style={{ width: Math.min(disc * 0.78, 240) }}
                 />
               </Pressable>
             </View>

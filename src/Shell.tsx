@@ -1,5 +1,5 @@
 import { ReactNode } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { router, usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -40,10 +40,36 @@ function ContactEmail() {
   );
 }
 
+/** Windows at least this wide (a laptop or desktop browser, a tablet on its side) get the roomier layout. */
+const DESKTOP = 900;
+
+/**
+ * How wide the page content may grow. Phones always fill the screen. On a desktop, pages built from
+ * wrapping grids (closet racks, saved looks, cleanout) use the extra room; the rest stay a column
+ * so circles and text don't stretch.
+ */
+function contentWidth(windowWidth: number, wide: boolean) {
+  if (windowWidth < DESKTOP) return 480;
+  return wide ? 920 : 560;
+}
+
 /** Shared page frame: Gabocorp backdrop, Fashion Internet masthead, clip-art sidebar on the left. */
-export function Shell({ children, footer }: { children: ReactNode; footer?: ReactNode }) {
+export function Shell({ children, footer, wide = false }: { children: ReactNode; footer?: ReactNode; wide?: boolean }) {
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
+  const { width } = useWindowDimensions();
+  const desktop = width >= DESKTOP;
+  const maxWidth = contentWidth(width, wide);
+  const gap = desktop ? 28 : 8;
+  // The sidebar and content travel together as one centred block, so on a wide window the menu sits
+  // beside the page instead of stranded at the far left edge. On a desktop the right side gets the same
+  // margin as the sidebar takes up, so the content lines up under the logo.
+  const side = 12 + SIDEBAR_WIDTH + gap;
+  const row = {
+    gap,
+    paddingRight: desktop ? side : 10,
+    maxWidth: side + maxWidth + (desktop ? side : 10),
+  };
 
   return (
     <View style={styles.screen}>
@@ -68,19 +94,19 @@ export function Shell({ children, footer }: { children: ReactNode; footer?: Reac
           <Tagline text="it's all about..." />
         </Pressable>
 
-        <View style={styles.body}>
+        <View style={[styles.body, row]}>
           <Sidebar />
           {/* Page content stays a phone-width column, centred in the space right of the sidebar. */}
           <View style={styles.contentArea}>
-            <View style={styles.content}>{children}</View>
+            <View style={[styles.content, { maxWidth }]}>{children}</View>
           </View>
         </View>
 
         {/* Footer lines up with the page content (not the whole screen), so it centres under the same things. */}
-        <View style={styles.footerRow}>
+        <View style={[styles.footerRow, row]}>
           <View style={{ width: SIDEBAR_WIDTH }} />
           <View style={styles.contentArea}>
-            <View style={styles.footer}>
+            <View style={[styles.footer, { maxWidth }]}>
               {footer}
               <ContactEmail />
             </View>
@@ -99,10 +125,10 @@ const styles = StyleSheet.create({
   logo: { fontFamily: fonts.logo, fontSize: 46, lineHeight: 50, letterSpacing: -1.5, color: colors.white },
   tagline: { fontFamily: fonts.times, letterSpacing: 2.5, marginTop: -2 },
   // The sidebar sits near the left edge of the screen with a small gap.
-  body: { flex: 1, flexDirection: 'row', gap: 8, paddingLeft: 12, paddingRight: 10 },
+  body: { flex: 1, flexDirection: 'row', paddingLeft: 12, paddingRight: 10, width: '100%', alignSelf: 'center' },
   contentArea: { flex: 1, alignItems: 'center' },
-  content: { flex: 1, width: '100%', maxWidth: 480 },
-  footerRow: { flexDirection: 'row', gap: 8, paddingLeft: 12, paddingRight: 10 },
-  footer: { width: '100%', maxWidth: 480, alignItems: 'center', paddingTop: 6 },
+  content: { flex: 1, width: '100%' },
+  footerRow: { flexDirection: 'row', paddingLeft: 12, paddingRight: 10, width: '100%', alignSelf: 'center' },
+  footer: { width: '100%', alignItems: 'center', paddingTop: 6 },
   contact: { fontFamily: fonts.thin, fontSize: 22, color: colors.yellow, letterSpacing: 0.5, textAlign: 'center' },
 });

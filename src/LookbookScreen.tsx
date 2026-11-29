@@ -59,7 +59,7 @@ export function LookbookScreen() {
   }
 
   return (
-    <Shell>
+    <Shell wide>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         {/* "your.saved.looks ———— 4" heading */}
         <View style={styles.head}>
@@ -169,7 +169,8 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   empty: { alignSelf: 'center', width: '100%', maxWidth: 340, marginTop: 10 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-evenly', rowGap: 22 },
+  // centred with a fixed gap, so a half-full last row doesn't spread its cards across the page
+  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 14, rowGap: 22 },
   card: { width: 130, alignItems: 'center' },
   // the bottom tucks up under the top a little, like an outfit laid out flat
   lower: { marginTop: -10 },

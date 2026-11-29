@@ -387,8 +387,9 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   empty: { alignSelf: 'center', width: '100%', maxWidth: 340, marginTop: 20 },
-  // discs sit left of centre so the labels hanging off their right side fit on a phone
-  outfit: { alignItems: 'flex-start', marginTop: 12, paddingLeft: 14 },
+  // disc + the labels hanging off its right side, centred as one block (left of centre on a phone,
+  // so the labels fit; in the middle on a wider window)
+  outfit: { alignSelf: 'center', alignItems: 'flex-start', width: DISC + 8 + 110, marginTop: 12 },
   anotherRow: { width: DISC, height: 58, alignItems: 'center', justifyContent: 'center', zIndex: 1 },
   discOuter: { backgroundColor: colors.black, padding: 6 },
   discInner: {

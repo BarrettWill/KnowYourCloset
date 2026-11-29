@@ -46,7 +46,7 @@ const RAIL_MARGIN = 16; // gap between the posts and the hangers
 const ITEM_W = 100; // widest a hanger slot gets
 const MIN_ITEM_W = 84; // narrowest a slot gets before the rack starts to look crowded
 const MIN_PER_RACK = 3;
-const MAX_PER_RACK = 5;
+const MAX_PER_RACK = 10; // only reached on a wide desktop window
 const HANGER_H = 54;
 const IMG_H = 118;
 const RACK_H = 230;
@@ -54,7 +54,7 @@ const RACK_H = 230;
 /** Bright hanger colours, from the Fashion Internet / Kasander palette. */
 const HANGER_COLORS = ['#FF3FA4', '#FF9A1F', '#FFD500', '#9BE22D', '#2AD1A3', '#3FC6E8', '#B66BFF'];
 
-/** How many hangers go on one rack: as many ~84px slots as the rail fits, kept between 3 and 5. */
+/** How many hangers go on one rack: as many ~84px slots as the rail fits, kept between 3 and 10. */
 function perRack(railW: number) {
   return Math.max(MIN_PER_RACK, Math.min(MAX_PER_RACK, Math.floor(railW / MIN_ITEM_W)));
 }
@@ -126,7 +126,7 @@ export function RackScreen() {
   }
 
   return (
-    <Shell>
+    <Shell wide>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         {/* filter chips (favorites, seasons, the colors in your closet) + fit check */}
         <View style={styles.topBar}>

@@ -125,7 +125,7 @@ export function CleanoutScreen() {
   const sold = passedOn.length - donated;
 
   return (
-    <Shell>
+    <Shell wide>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <View style={styles.head}>
           <Text style={styles.headTitle}>closet.cleanout</Text>
@@ -156,7 +156,7 @@ export function CleanoutScreen() {
                 <PieceDisc
                   key={row.piece.id}
                   row={row}
-                  size={84}
+                  size={SMALL_DISC}
                   rank={i + 1}
                   ringColor={colors.fiOrange}
                   caption={`worn: ${row.worn}
@@ -171,7 +171,7 @@ ${row.lastWorn ? `last ${shortDate(row.lastWorn)}` : 'never worn'}${cpwLine(row)
         {stale.length > 0 ? (
           <>
             <SectionHeading title="time.to.go" hint="tap a piece once it’s donated or sold" />
-            <Grid rows={stale} limit={8}>
+            <Grid rows={stale} limit={8} itemWidth={DISC + 24}>
               {(row) => (
                 <PieceDisc
                   key={row.piece.id}
@@ -203,7 +203,7 @@ ${row.lastWorn ? `last ${shortDate(row.lastWorn)}` : 'never worn'}${cpwLine(row)
         {unwornYet.length > 0 && (
           <>
             <SectionHeading title="not.worn.yet" hint={`flagged after ${CLEANOUT_MONTHS} months unworn`} />
-            <Grid rows={unwornYet} limit={6}>
+            <Grid rows={unwornYet} limit={6} itemWidth={DISC + 24}>
               {(row) => (
                 <PieceDisc
                   key={row.piece.id}
@@ -222,12 +222,12 @@ ${row.lastWorn ? `last ${shortDate(row.lastWorn)}` : 'never worn'}${cpwLine(row)
               title="passed.on"
               hint={`${[donated && `${donated} donated`, sold && `${sold} sold`].filter(Boolean).join(' · ')} · tap to restore`}
             />
-            <Grid rows={passedOn} limit={6}>
+            <Grid rows={passedOn} limit={6} itemWidth={SMALL_DISC + 24}>
               {(row) => (
                 <PieceDisc
                   key={row.piece.id}
                   row={row}
-                  size={84}
+                  size={SMALL_DISC}
                   ringColor={colors.fiPurple}
                   caption={`${row.piece.archived!.as} ${shortDate(dateKey(new Date(row.piece.archived!.at)))}\nworn ${row.worn}×${cpwLine(row)}`}
                   onPress={() => setChoosing(row.piece)}
@@ -274,13 +274,31 @@ ${row.lastWorn ? `last ${shortDate(row.lastWorn)}` : 'never worn'}${cpwLine(row)
   );
 }
 
-/** Wrapping grid of discs that shows the first `limit` and a "show all" link, so a big closet stays tidy. */
-function Grid({ rows, limit, children }: { rows: Row[]; limit: number; children: (row: Row) => ReactNode }) {
+/**
+ * Wrapping grid of discs that shows about `limit` and a "show all" link, so a big closet stays tidy.
+ * The limit is rounded up to fill whole rows, so a wide window never leaves one disc alone on a row.
+ */
+function Grid({
+  rows,
+  limit: minimum,
+  itemWidth,
+  children,
+}: {
+  rows: Row[];
+  limit: number;
+  itemWidth: number;
+  children: (row: Row) => ReactNode;
+}) {
   const [all, setAll] = useState(false);
+  const [width, setWidth] = useState(0);
+  const perRow = Math.max(1, Math.floor(width / itemWidth));
+  const limit = Math.ceil(minimum / perRow) * perRow;
   const shown = all ? rows : rows.slice(0, limit);
   return (
     <>
-      <View style={styles.grid}>{shown.map(children)}</View>
+      <View style={styles.grid} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+        {shown.map(children)}
+      </View>
       {rows.length > limit && (
         <Text style={styles.more} onPress={() => setAll(!all)} accessibilityRole="button">
           {all ? 'show less' : `show all ${rows.length}`}
@@ -302,13 +320,16 @@ function SectionHeading({ title, hint }: { title: string; hint: string }) {
   );
 }
 
+const DISC = 104;
+const SMALL_DISC = 84;
+
 /** Small ringed portrait disc with a caption underneath, and an optional yellow rank badge. */
 function PieceDisc({
   row,
   ringColor,
   caption,
   onPress,
-  size = 104,
+  size = DISC,
   rank,
 }: {
   row: Row;
